@@ -265,6 +265,7 @@ function LiveMatchCentre({
     () => currentRosters.filter((entry) => entry.teamId === ownTeamId),
     [currentRosters, ownTeamId],
   )
+
   const playerById = useMemo(() => new Map(players.map((player) => [player.id, player])), [players])
   const playerMap = useMemo(
     () => buildPlayerMap([...playerById.values()]),
@@ -279,6 +280,29 @@ function LiveMatchCentre({
       b.createdAt.localeCompare(a.createdAt),
     )
   })
+  const opponentRoster = useMemo(
+    () => currentRosters.filter((entry) => entry.teamId === opponentId),
+    [currentRosters, opponentId],
+  )
+  const opponentOnCourt = useMemo(() => {
+    const next = new Set(
+      opponentRoster.filter((entry) => entry.isStarter).map((entry) => entry.playerId),
+    )
+    const substitutions = [...events, ...readQueuedEvents(initialMatch.id)]
+      .filter(
+        (event) =>
+          !event.voided &&
+          event.teamId === opponentId &&
+          (event.type === 'SUB_IN' || event.type === 'SUB_OUT'),
+      )
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    for (const event of substitutions) {
+      if (!event.playerId) continue
+      if (event.type === 'SUB_OUT') next.delete(event.playerId)
+      else next.add(event.playerId)
+    }
+    return next
+  }, [opponentRoster, events, initialMatch.id, opponentId])
   const [pendingCount, setPendingCount] = useState(() => readQueuedEvents(initialMatch.id).length)
   const [clockSeconds, setClockSeconds] = useState(initialMatch.clockSeconds)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
@@ -1014,32 +1038,101 @@ function LiveMatchCentre({
       </div>
 
       {twoTeamMode ? (
-        <Card>
-          <CardContent className="flex flex-wrap items-center gap-2 pt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
-              Recording stats for
-            </p>
-            <Button
-              size="sm"
-              variant={ownTeamId === initialMatch.homeTeamId ? 'primary' : 'secondary'}
-              onClick={() => setOwnTeamId(initialMatch.homeTeamId)}
-              disabled={completed}
-            >
-              {homeTeam.shortName}
-            </Button>
-            <Button
-              size="sm"
-              variant={ownTeamId === initialMatch.awayTeamId ? 'primary' : 'secondary'}
-              onClick={() => setOwnTeamId(initialMatch.awayTeamId)}
-              disabled={completed}
-            >
-              {awayTeam.shortName}
-            </Button>
-            <p className="text-[11px] text-ink-faint">
-              Finals mode — admin only. Switch teams to record player stats for either side.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="grid gap-3 md:grid-cols-2">
+          {[
+            { team: homeTeam, teamId: initialMatch.homeTeamId, roster: currentRosters.filter((e) => e.teamId === initialMatch.homeTeamId), onCourtSet: initialMatch.homeTeamId === ownTeamId ? onCourt : opponentOnCourt },
+            { team: awayTeam, teamId: initialMatch.awayTeamId, roster: currentRosters.filter((e) => e.teamId === initialMatch.awayTeamId), onCourtSet: initialMatch.awayTeamId === ownTeamId ? onCourt : opponentOnCourt },
+          ].map((side) => {
+            const isActive = ownTeamId === side.teamId
+            const onCourtPlayers = side.roster
+              .filter((e) => side.onCourtSet.has(e.playerId))
+              .map((e) => ({ entry: e, player: playerById.get(e.playerId) }))
+              .filter((r) => Boolean(r.player))
+            const score = side.teamId === initialMatch.homeTeamId ? homeScore : awayScore
+            return (
+              <Card key={side.teamId} className={cn(isActive && 'border-accent/40')}>
+                <CardHeader className="items-center">
+                  <div className="min-w-0">
+                    <CardTitle className="truncate">{side.team.name}</CardTitle>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {side.team.shortName} · {isActive ? 'Recording' : 'Tap a player to record'}
+                    </p>
+                  </div>
+                  <span className="stat-num text-3xl font-black leading-none text-ink">{score}</span>
+                </CardHeader>
+                <CardContent className="space-y-2 pt-2">
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {onCourtPlayers.map(({ player }) => {
+                      const stats = derivePlayerGameStats(events, player!.id, side.teamId, match.id)
+                      const fouledOut = stats.pf >= 5
+                      const isSelected = selectedPlayerId === player!.id && isActive
+                      return (
+                        <button
+                          key={player!.id}
+                          type="button"
+                          disabled={fouledOut || completed}
+                          onClick={() => {
+                            setOwnTeamId(side.teamId)
+                            setSelectedPlayerId(player!.id)
+                          }}
+                          className={cn(
+                            'flex flex-col items-center gap-1 rounded-control border px-2 py-2 transition disabled:opacity-40',
+                            isSelected
+                              ? 'border-accent/60 bg-accent/10'
+                              : 'border-line bg-canvas/40 hover:border-white/20',
+                          )}
+                          aria-pressed={isSelected}
+                        >
+                          <span className="stat-num text-2xl font-black leading-none text-ink">
+                            {player!.jerseyNumber ?? '—'}
+                          </span>
+                          <span className="w-full truncate text-center text-[10px] font-semibold text-ink">
+                            {player!.lastName}
+                          </span>
+                          {stats.pf > 0 ? (
+                            <span className={cn('text-[9px] uppercase', stats.pf >= 4 ? 'text-warning' : 'text-ink-faint')}>
+                              {stats.pf} PF
+                            </span>
+                          ) : null}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {side.roster.filter((e) => !side.onCourtSet.has(e.playerId)).length > 0 ? (
+                    <details className="group">
+                      <summary className="cursor-pointer list-none text-[10px] font-semibold uppercase tracking-wider text-ink-faint hover:text-ink-muted">
+                        Bench ({side.roster.filter((e) => !side.onCourtSet.has(e.playerId)).length})
+                      </summary>
+                      <div className="mt-1.5 grid grid-cols-3 gap-1">
+                        {side.roster
+                          .filter((e) => !side.onCourtSet.has(e.playerId))
+                          .map((e) => {
+                            const player = playerById.get(e.playerId)
+                            if (!player) return null
+                            return (
+                              <button
+                                key={player.id}
+                                type="button"
+                                disabled={completed}
+                                onClick={() => {
+                                  setOwnTeamId(side.teamId)
+                                  setSelectedPlayerId(player.id)
+                                }}
+                                className="flex items-center gap-1.5 rounded-control border border-line/70 bg-canvas/30 px-2 py-1 opacity-70 hover:opacity-100"
+                              >
+                                <span className="stat-num text-sm font-black text-ink">{player.jerseyNumber ?? '—'}</span>
+                                <span className="truncate text-[10px] text-ink">{player.lastName}</span>
+                              </button>
+                            )
+                          })}
+                      </div>
+                    </details>
+                  ) : null}
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
       ) : null}
 
       <Scoreboard
