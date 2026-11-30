@@ -295,6 +295,16 @@ async function seedFixtures() {
         injuries: [{ playerName: 'Private injury record' }],
       },
     ],
+    [
+      'reports/report-opponent',
+      {
+        matchId: 'match-men',
+        teamId: 'opponent',
+        submittedAt: '2026-11-30T11:00:00.000Z',
+        status: 'submitted',
+        injuries: [{ playerName: 'Opponent private record' }],
+      },
+    ],
     ['media/draft', { status: 'draft', title: 'Private draft' }],
     ['media/published', { status: 'published', title: 'Published image' }],
   ]
@@ -366,6 +376,10 @@ try {
       finalsParticipant: true,
     }),
     'Manager adds a finals opponent player',
+  )
+  await expectAllowed(
+    getDoc(doc(firestore, 'players/player-opponent-finals')),
+    'Manager reads a finals opponent player',
   )
   await expectDenied(
     setDoc(doc(firestore, 'players/player-opponent-public'), {
@@ -620,9 +634,17 @@ try {
     'Admin publishes competitions',
   )
   await expectAllowed(setDoc(doc(firestore, 'players/admin-added'), rosterPlayer('team-women')), 'Admin adds a DUT player')
-  await expectDenied(
+  await expectAllowed(
     setDoc(doc(firestore, 'players/admin-opponent-added'), rosterPlayer('opponent')),
-    'Admin cannot add an opponent player',
+    'Admin adds an opponent player',
+  )
+  await expectAllowed(
+    updateDoc(doc(firestore, 'players/player-opponent'), { jerseyNumber: 5 }),
+    'Admin updates a legacy opponent player',
+  )
+  await expectAllowed(
+    getDoc(doc(firestore, 'reports/report-opponent')),
+    'Admin reads an opponent report',
   )
   await expectAllowed(
     setDoc(doc(firestore, 'teams/opponent'), teamDoc('Opponent University')),

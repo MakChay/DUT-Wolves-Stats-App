@@ -163,6 +163,9 @@ export const opponentPlayers: Player[] = opponentTeams
       // Number-only opponent registrations are internal, never public profiles.
       publicVisible: false,
       archivedAt: null,
+      // Managers of a finals-enabled match record both sides, so every
+      // opponent squad member must be readable to them.
+      finalsParticipant: true,
     })),
   )
 

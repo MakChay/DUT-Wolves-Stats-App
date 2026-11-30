@@ -90,12 +90,23 @@ async function loadMatch(
 
   const [rosters, events, teamPlayerLists, allTeams, reportLists] = await Promise.all([
     Promise.all(
-      readTeamIds.map((id) => repositories.rosters.listByMatchAndTeam(matchId, id, true)),
+      readTeamIds.map((id) =>
+        // A squad read must never stop a manager opening the match. If one side
+        // is temporarily unreadable the panel simply starts empty and can be
+        // filled from the courtside controls.
+        repositories.rosters.listByMatchAndTeam(matchId, id, true).catch(() => []),
+      ),
     ).then((rows) => rows.flat()),
     repositories.events.listByMatch(matchId),
-    Promise.all(readTeamIds.map((id) => repositories.players.listByTeam(id))),
+    Promise.all(
+      readTeamIds.map((id) => repositories.players.listByTeam(id).catch(() => [])),
+    ),
     repositories.teams.list(),
-    Promise.all(readTeamIds.map((id) => repositories.reports.listByTeam(id))),
+    // Reports are a DUT-team record. Opponent reports are never read here, and
+    // a report that cannot be loaded must not block the match centre.
+    Promise.all(
+      dutTeamIds.map((id) => repositories.reports.listByTeam(id).catch(() => [])),
+    ),
   ])
   const players = teamPlayerLists.flat()
   const reports = reportLists.flat().filter((report) => report.matchId === matchId)
