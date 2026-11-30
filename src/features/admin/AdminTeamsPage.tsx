@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react'
 import type { Player, PlayerPosition } from '@/types/domain'
 import type { Team } from '@/types/domain'
-import { jerseyLabel } from '@/types/domain'
+import { isDutTeamId, jerseyLabel } from '@/types/domain'
 import { PageHeader } from '@/components/ui/page-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -241,6 +241,7 @@ export function AdminTeamsPage() {
           isActive: true,
           publicVisible: false,
           archivedAt: null,
+          finalsParticipant: !isDutTeamId(playersTeam.id) || undefined,
         }
         await repositories.players.create(created)
         toast({ title: "Player added", description: (created.firstName + " " + created.lastName).trim() || ("#" + jersey), tone: "success" })

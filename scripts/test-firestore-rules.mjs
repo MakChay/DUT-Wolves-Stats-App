@@ -350,6 +350,21 @@ try {
     'Manager cannot add an opponent player',
   )
   await expectAllowed(
+    setDoc(doc(firestore, 'players/player-opponent-finals'), {
+      ...rosterPlayer('opponent'),
+      publicVisible: false,
+      finalsParticipant: true,
+    }),
+    'Manager adds a finals opponent player',
+  )
+  await expectDenied(
+    setDoc(doc(firestore, 'players/player-opponent-public'), {
+      ...rosterPlayer('opponent'),
+      finalsParticipant: true,
+    }),
+    'Manager cannot add a public opponent player',
+  )
+  await expectAllowed(
     setDoc(doc(firestore, 'matchEvents/opponent-score'), {
       matchId: 'match-men',
       teamId: 'opponent',

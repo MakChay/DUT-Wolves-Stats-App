@@ -33,6 +33,13 @@ service cloud.firestore {
         && (isAdmin() || teamId in profile().teamIds);
     }
 
+    function managesOpponentPlayer(playerData) {
+      return !isDutTeam(playerData.teamId)
+        && playerData.get('finalsParticipant', false) == true
+        && playerData.get('publicVisible', false) == false
+        && (isAdmin() || (signedIn() && profile().role == 'manager'));
+    }
+
     function isTeamMember(teamId) {
       return isDutTeam(teamId) && signedIn() && (
         isAdmin()
@@ -300,10 +307,14 @@ service cloud.firestore {
 
     match /players/{playerId} {
       allow read: if canReadPlayer(playerId, resource.data);
-      allow create: if managesTeam(request.resource.data.teamId);
-      allow update: if managesTeam(resource.data.teamId)
-        && managesTeam(request.resource.data.teamId);
-      allow delete: if managesTeam(resource.data.teamId);
+      allow create: if managesTeam(request.resource.data.teamId)
+        || managesOpponentPlayer(request.resource.data);
+      allow update: if (managesTeam(resource.data.teamId)
+          && managesTeam(request.resource.data.teamId))
+        || (managesOpponentPlayer(resource.data)
+          && managesOpponentPlayer(request.resource.data));
+      allow delete: if managesTeam(resource.data.teamId)
+        || managesOpponentPlayer(resource.data);
     }
 
     match /publicPlayers/{playerId} {

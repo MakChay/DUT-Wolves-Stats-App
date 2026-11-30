@@ -266,7 +266,58 @@ function LiveMatchCentre({
     [currentRosters, ownTeamId],
   )
 
-  const playerById = useMemo(() => new Map(players.map((player) => [player.id, player])), [players])
+  const [extraPlayers, setExtraPlayers] = useState<Player[]>([])
+  const [addingFor, setAddingFor] = useState<string | null>(null)
+  const [newPlayer, setNewPlayer] = useState({ jersey: '', lastName: '', firstName: '' })
+  const [addBusy, setAddBusy] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
+  const allPlayers = useMemo(() => [...players, ...extraPlayers], [players, extraPlayers])
+  const playerById = useMemo(() => new Map(allPlayers.map((player) => [player.id, player])), [allPlayers])
+
+  const addOpponentPlayer = async (teamId: string) => {
+    setAddError(null)
+    const jersey = Number(newPlayer.jersey)
+    if (!Number.isInteger(jersey) || jersey < 0) {
+      setAddError('Enter a jersey number of 0 or more.')
+      return
+    }
+    const id = `${teamId}-p${jersey}`
+    if (playerById.has(id) && playerById.get(id)?.teamId === teamId) {
+      setAddError(`#${jersey} is already on this squad.`)
+      return
+    }
+    setAddBusy(true)
+    try {
+      const created: Player = {
+        id,
+        teamId,
+        firstName: newPlayer.firstName.trim(),
+        lastName: newPlayer.lastName.trim(),
+        jerseyNumber: jersey,
+        position: null,
+        availability: 'active',
+        isActive: true,
+        publicVisible: false,
+        archivedAt: null,
+        finalsParticipant: true,
+        numberOnly: !newPlayer.firstName.trim() && !newPlayer.lastName.trim(),
+      }
+      await repositories.players.create(created)
+      const refreshed = await repositories.rosters.listByMatchAndTeam(initialMatch.id, teamId, true)
+      setCurrentRosters((current) => [
+        ...current.filter((entry) => entry.teamId !== teamId),
+        ...refreshed,
+      ])
+      setExtraPlayers((current) => [...current.filter((entry) => entry.id !== id), created])
+      setNewPlayer({ jersey: '', lastName: '', firstName: '' })
+      setAddingFor(null)
+      toast({ title: 'Player added', description: `#${jersey} saved to the squad for future games.`, tone: 'success' })
+    } catch (addErr) {
+      setAddError(addErr instanceof Error ? addErr.message : 'Could not add the player.')
+    } finally {
+      setAddBusy(false)
+    }
+  }
   const playerMap = useMemo(
     () => buildPlayerMap([...playerById.values()]),
     [playerById],
@@ -1127,6 +1178,56 @@ function LiveMatchCentre({
                           })}
                       </div>
                     </details>
+                  ) : null}
+                  {!isDutTeamId(side.teamId) && !completed ? (
+                    addingFor === side.teamId ? (
+                      <div className="space-y-2 rounded-control border border-line bg-canvas/40 p-2.5">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <Input
+                            aria-label="Jersey number"
+                            type="number"
+                            min={0}
+                            placeholder="#"
+                            value={newPlayer.jersey}
+                            onChange={(event) => setNewPlayer({ ...newPlayer, jersey: event.target.value })}
+                          />
+                          <Input
+                            aria-label="Last name"
+                            placeholder="Surname (optional)"
+                            value={newPlayer.lastName}
+                            onChange={(event) => setNewPlayer({ ...newPlayer, lastName: event.target.value })}
+                          />
+                          <Input
+                            aria-label="First name"
+                            placeholder="Initial (optional)"
+                            value={newPlayer.firstName}
+                            onChange={(event) => setNewPlayer({ ...newPlayer, firstName: event.target.value })}
+                          />
+                        </div>
+                        {addError ? <p className="text-[11px] text-danger" role="alert">{addError}</p> : null}
+                        <div className="flex justify-end gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => setAddingFor(null)} disabled={addBusy}>
+                            Cancel
+                          </Button>
+                          <Button size="sm" onClick={() => void addOpponentPlayer(side.teamId)} disabled={addBusy}>
+                            {addBusy ? 'Saving…' : 'Save player'}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => {
+                          setAddingFor(side.teamId)
+                          setAddError(null)
+                        }}
+                      >
+                        <UserRoundPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Add {side.team.shortName} player
+                      </Button>
+                    )
                   ) : null}
                 </CardContent>
               </Card>
