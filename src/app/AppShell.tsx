@@ -130,6 +130,11 @@ export function AppShell({ area }: { area: RoleArea }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const location = useLocation()
+  // Manager and Admin areas are tablet/desktop-first: show the persistent sidebar
+  // at the md breakpoint instead of waiting for lg.
+  const tabletFirst = area.base === '/manager' || area.base === '/admin'
+  const bpShow = tabletFirst ? 'md:block' : 'lg:block'
+  const bpHide = tabletFirst ? 'md:hidden' : 'lg:hidden'
 
   useEffect(() => {
     setMobileOpen(false)
@@ -165,8 +170,8 @@ export function AppShell({ area }: { area: RoleArea }) {
     <div className="flex min-h-dvh bg-canvas">
       <aside
         className={cn(
-          'relative sticky top-0 hidden h-dvh w-[264px] shrink-0 border-r border-line bg-sidebar lg:block',
-          focusMode && 'lg:hidden',
+          `relative sticky top-0 hidden h-dvh w-[264px] shrink-0 border-r border-line bg-sidebar ${bpShow}`,
+          focusMode && bpHide,
         )}
       >
         <WolfWatermark opacity={0.05} />
@@ -180,7 +185,7 @@ export function AppShell({ area }: { area: RoleArea }) {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="rounded-control border border-line p-2 text-ink-muted transition hover:text-ink lg:hidden"
+            className={`rounded-control border border-line p-2 text-ink-muted transition hover:text-ink ${bpHide}`}
             aria-label="Open navigation"
           >
             <Menu className="h-5 w-5" />
@@ -294,8 +299,8 @@ export function AppShell({ area }: { area: RoleArea }) {
 
       <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm lg:hidden" />
-          <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-[71] w-[286px] border-r border-line bg-sidebar shadow-card lg:hidden">
+          <DialogPrimitive.Overlay className={`fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm ${bpHide}`} />
+          <DialogPrimitive.Content className={`fixed inset-y-0 left-0 z-[71] w-[286px] border-r border-line bg-sidebar shadow-card ${bpHide}`}>
             <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">
               Main navigation for {area.label}

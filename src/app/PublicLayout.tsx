@@ -64,11 +64,7 @@ export function PublicLayout() {
               <Button asChild size="sm">
                 <Link to={homePathForRole(user)}>Open workspace</Link>
               </Button>
-            ) : (
-              <Button asChild size="sm">
-                <Link to="/login">Sign in</Link>
-              </Button>
-            )}
+            ) : null}
             <button
               type="button"
               onClick={() => setOpen((value) => !value)}
