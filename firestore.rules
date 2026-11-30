@@ -53,13 +53,10 @@ service cloud.firestore {
     }
 
     function canManageMatch(matchData) {
-      return (
-        isAdmin() && isFinalsMatch(matchData)
-      ) || (
-        (isDutTeam(matchData.homeTeamId) || isDutTeam(matchData.awayTeamId))
-        && (
-          isAdmin()
-          || (
+      return isAdmin()
+        || (
+          (isDutTeam(matchData.homeTeamId) || isDutTeam(matchData.awayTeamId))
+          && (
             signedIn()
             && profile().role == 'manager'
             && (
@@ -67,8 +64,7 @@ service cloud.firestore {
               || (isDutTeam(matchData.awayTeamId) && matchData.awayTeamId in profile().teamIds)
             )
           )
-        )
-      );
+        );
     }
 
     function canReadPrivateMatchEvents(matchId) {
