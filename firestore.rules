@@ -414,13 +414,12 @@ service cloud.firestore {
     }
 
     match /reports/{reportId} {
-      allow read: if isAdmin() || managesTeam(resource.data.teamId);
-      allow create: if isAdmin() || managesTeam(request.resource.data.teamId);
-      allow update: if isAdmin()
-        || (managesTeam(resource.data.teamId)
-          && managesTeam(request.resource.data.teamId)
-          && request.resource.data.teamId == resource.data.teamId
-          && request.resource.data.matchId == resource.data.matchId);
+      allow read: if managesTeam(resource.data.teamId);
+      allow create: if managesTeam(request.resource.data.teamId);
+      allow update: if managesTeam(resource.data.teamId)
+        && managesTeam(request.resource.data.teamId)
+        && request.resource.data.teamId == resource.data.teamId
+        && request.resource.data.matchId == resource.data.matchId;
       allow delete: if isAdmin();
     }
 

@@ -295,16 +295,6 @@ async function seedFixtures() {
         injuries: [{ playerName: 'Private injury record' }],
       },
     ],
-    [
-      'reports/report-opponent',
-      {
-        matchId: 'match-men',
-        teamId: 'opponent',
-        submittedAt: '2026-11-30T11:00:00.000Z',
-        status: 'submitted',
-        injuries: [{ playerName: 'Opponent private record' }],
-      },
-    ],
     ['media/draft', { status: 'draft', title: 'Private draft' }],
     ['media/published', { status: 'published', title: 'Published image' }],
   ]
@@ -641,10 +631,6 @@ try {
   await expectAllowed(
     updateDoc(doc(firestore, 'players/player-opponent'), { jerseyNumber: 5 }),
     'Admin updates a legacy opponent player',
-  )
-  await expectAllowed(
-    getDoc(doc(firestore, 'reports/report-opponent')),
-    'Admin reads an opponent report',
   )
   await expectAllowed(
     setDoc(doc(firestore, 'teams/opponent'), teamDoc('Opponent University')),
