@@ -388,8 +388,8 @@ export const firestoreRepositories: Repositories = {
       const documentsByMatch = new Map<string, Map<string, PublicMatchEvent>>()
       let disposed = false
       const unsubscribers: Array<() => void> = []
-      for (let offset = 0; offset < matchIds.length; offset += 30) {
-        const ids = matchIds.slice(offset, offset + 30)
+      for (let offset = 0; offset < matchIds.length; offset += 10) {
+        const ids = matchIds.slice(offset, offset + 10)
         const unsubscribe = onSnapshot(
           query(collection(db(), COLLECTIONS.publicEvents), where('matchId', 'in', ids)),
           (snapshot) => {
