@@ -71,6 +71,32 @@ export function AdminMatchesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Match | null>(null)
   const [boxScore, setBoxScore] = useState<MatchSnapshot | null>(null)
   const [boxScoreLoadingId, setBoxScoreLoadingId] = useState<string | null>(null)
+  const [togglingStatsId, setTogglingStatsId] = useState<string | null>(null)
+
+  const toggleFinalsStats = async (match: Match) => {
+    if (!user || user.role !== 'admin') return
+    setTogglingStatsId(match.id)
+    try {
+      const next = !match.finalsStatsEnabled
+      await repositories.matches.update(match.id, { finalsStatsEnabled: next })
+      toast({
+        title: next ? 'Both-teams stats enabled' : 'Both-teams stats disabled',
+        description: next
+          ? 'Managers can now record statistics for both teams on this match.'
+          : 'Only DUT player statistics will be tracked.',
+        tone: 'success',
+      })
+      await reload()
+    } catch (toggleError) {
+      toast({
+        title: 'Could not update match',
+        description: toggleError instanceof Error ? toggleError.message : 'Try again.',
+        tone: 'error',
+      })
+    } finally {
+      setTogglingStatsId(null)
+    }
+  }
 
   if (loading) {
     return (
@@ -562,6 +588,15 @@ export function AdminMatchesPage() {
                     <TD className="max-w-[220px] truncate">{match.venue}</TD>
                     <TD>
                       <div className="flex items-center gap-1">
+                        <Button
+                          variant={match.finalsStatsEnabled ? "primary" : "ghost"}
+                          size="sm"
+                          disabled={togglingStatsId === match.id}
+                          onClick={() => void toggleFinalsStats(match)}
+                          title={match.finalsStatsEnabled ? "Disable both-teams statistics" : "Enable both-teams statistics"}
+                        >
+                          {togglingStatsId === match.id ? "…" : match.finalsStatsEnabled ? "Both-teams ON" : "Both-teams OFF"}
+                        </Button>
                         {match.finalsStatsEnabled ? (
                           <Button asChild variant="secondary" size="sm">
                             <Link to={`/admin/match/${match.id}`}>Record stats</Link>
