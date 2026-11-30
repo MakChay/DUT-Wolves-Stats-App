@@ -76,13 +76,16 @@ async function loadMatch(
   if (!match) return null
   const dutTeamIds = [match.homeTeamId, match.awayTeamId].filter(isDutTeamId)
   const finalsEnabled = match.finalsStatsEnabled === true
-  const readTeamIds = isAdmin && finalsEnabled
-    ? [match.homeTeamId, match.awayTeamId]
-    : isAdmin
-      ? dutTeamIds
-      : teamId && dutTeamIds.includes(teamId)
-        ? [teamId]
-        : []
+  const isManagerOfMatch =
+    !!teamId && dutTeamIds.includes(teamId)
+  const readTeamIds =
+    finalsEnabled && (isAdmin || isManagerOfMatch)
+      ? [match.homeTeamId, match.awayTeamId]
+      : isAdmin
+        ? dutTeamIds
+        : teamId && dutTeamIds.includes(teamId)
+          ? [teamId]
+          : []
   if (readTeamIds.length === 0) return null
 
   const [rosters, events, teamPlayerLists, allTeams, reportLists] = await Promise.all([
@@ -216,9 +219,11 @@ export function LiveMatchPage() {
     )
   }
 
-  const isAdminFinals = user?.role === 'admin' && data.match.finalsStatsEnabled === true
+  const isTwoTeamMode =
+    data.match.finalsStatsEnabled === true &&
+    (user?.role === 'admin' || (user?.role === 'manager' && (data.match.homeTeamId === teamId || data.match.awayTeamId === teamId)))
   const ownTeamId =
-    isAdminFinals
+    isTwoTeamMode && user?.role === 'admin'
       ? data.match.homeTeamId
       : data.match.homeTeamId === teamId || data.match.awayTeamId === teamId
         ? (teamId ?? data.match.homeTeamId)
@@ -229,7 +234,7 @@ export function LiveMatchPage() {
       key={data.match.id}
       loaded={data}
       initialOwnTeamId={ownTeamId}
-      adminFinals={isAdminFinals}
+      twoTeamMode={isTwoTeamMode}
     />
   )
 }
@@ -237,11 +242,11 @@ export function LiveMatchPage() {
 function LiveMatchCentre({
   loaded,
   initialOwnTeamId,
-  adminFinals,
+  twoTeamMode,
 }: {
   loaded: LoadedMatch
   initialOwnTeamId: string
-  adminFinals: boolean
+  twoTeamMode: boolean
 }) {
   const { match: initialMatch, rosters, events: initialEvents, players, allTeams, reports } = loaded
   const { user } = useAuth()
@@ -1008,7 +1013,7 @@ function LiveMatchCentre({
         </div>
       </div>
 
-      {adminFinals ? (
+      {twoTeamMode ? (
         <Card>
           <CardContent className="flex flex-wrap items-center gap-2 pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">

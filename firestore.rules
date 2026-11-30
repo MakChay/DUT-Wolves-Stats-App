@@ -73,7 +73,16 @@ service cloud.firestore {
 
     function canReadPrivateMatchEvents(matchId) {
       let matchData = get(/databases/$(database)/documents/matches/$(matchId)).data;
-      return isAdmin() && isFinalsMatch(matchData)
+      return isAdmin()
+        || (
+          isFinalsMatch(matchData)
+          && signedIn()
+          && profile().role in ['manager', 'coach']
+          && (
+            isTeamMember(matchData.homeTeamId)
+            || isTeamMember(matchData.awayTeamId)
+          )
+        )
         || (
           (isDutTeam(matchData.homeTeamId) || isDutTeam(matchData.awayTeamId))
           && (
@@ -93,8 +102,19 @@ service cloud.firestore {
     function canManageRoster(rosterData) {
       let matchData = get(/databases/$(database)/documents/matches/$(rosterData.matchId)).data;
       return (
-        isAdmin() && isFinalsMatch(matchData)
+        isFinalsMatch(matchData)
         && rosterData.teamId in [matchData.homeTeamId, matchData.awayTeamId]
+        && (
+          isAdmin()
+          || (
+            signedIn()
+            && profile().role == 'manager'
+            && (
+              isTeamMember(matchData.homeTeamId)
+              || isTeamMember(matchData.awayTeamId)
+            )
+          )
+        )
       ) || (
         managesTeam(rosterData.teamId)
         && canManageMatch(matchData)
@@ -108,7 +128,17 @@ service cloud.firestore {
         && eventData.teamId in [matchData.homeTeamId, matchData.awayTeamId]
         && (
           isDutTeam(eventData.teamId)
-          || isAdmin() && isFinalsMatch(matchData)
+          || (isFinalsMatch(matchData) && (
+              isAdmin()
+              || (
+                signedIn()
+                && profile().role == 'manager'
+                && (
+                  isTeamMember(matchData.homeTeamId)
+                  || isTeamMember(matchData.awayTeamId)
+                )
+              )
+            ))
           || (
             eventData.type == 'TEAM_SCORE'
             && !('playerId' in eventData)
@@ -120,7 +150,19 @@ service cloud.firestore {
     function canReadMatchRoster(matchId, teamId) {
       let matchData = get(/databases/$(database)/documents/matches/$(matchId)).data;
       return (
-        isAdmin() && isFinalsMatch(matchData) && teamId in [matchData.homeTeamId, matchData.awayTeamId]
+        isFinalsMatch(matchData)
+        && teamId in [matchData.homeTeamId, matchData.awayTeamId]
+        && (
+          isAdmin()
+          || (
+            signedIn()
+            && profile().role in ['manager', 'coach']
+            && (
+              isTeamMember(matchData.homeTeamId)
+              || isTeamMember(matchData.awayTeamId)
+            )
+          )
+        )
       ) || (
         isDutTeam(teamId)
         && (
@@ -148,6 +190,12 @@ service cloud.firestore {
               && profile().playerId == playerId
             )
           )
+        )
+        || (
+          !isDutTeam(playerData.teamId)
+          && playerData.finalsParticipant == true
+          && signedIn()
+          && profile().role in ['manager', 'coach', 'admin']
         );
     }
 

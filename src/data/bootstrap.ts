@@ -182,6 +182,7 @@ export const namedOpponentPlayers: Player[] = Object.entries(namedOpponentRoster
       // Named opponent players are internal to the Live Match Centre, never public profiles.
       publicVisible: false,
       archivedAt: null,
+      finalsParticipant: true,
     })),
 )
 

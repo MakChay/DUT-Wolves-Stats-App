@@ -91,6 +91,8 @@ export interface Player {
   numberOnly?: boolean
   /** Archived players stay in history but are removed from active rosters. */
   archivedAt?: string | null
+  /** Non-DUT players participating in a finals match with both-teams stats enabled. */
+  finalsParticipant?: boolean
   archivedByUserId?: string
   joinedAt?: string
   registeredCompetitionIds?: string[]

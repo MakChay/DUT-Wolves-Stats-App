@@ -369,6 +369,7 @@ export const seedPlayers: Player[] = [
     isActive: true,
     publicVisible: false,
     registeredCompetitionIds: [],
+    finalsParticipant: true,
   })),
 ]
 

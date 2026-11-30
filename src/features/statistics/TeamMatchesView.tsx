@@ -132,7 +132,9 @@ export function TeamMatchesView({ analytics, liveHref, reportsBase }: TeamMatche
                 ? `${reportsBase}?match=${match.id}`
                 : match.status === 'live' && liveHref
                   ? liveHref
-                  : undefined
+                  : match.finalsStatsEnabled
+                    ? `/manager/match/${match.id}`
+                    : undefined
             return (
               <MatchCard
                 key={match.id}
