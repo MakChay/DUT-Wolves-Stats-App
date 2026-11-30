@@ -35,7 +35,7 @@ import {
   matchesForGender,
   playerGameStats,
   scoreOf,
-  standingsByCompetitionForGender,
+  poolStandingsByCompetitionForGender,
 } from '@/features/public/publicUtils'
 import { cn } from '@/utils/cn'
 import { WolfWatermark } from '@/components/brand/wolf-watermark'
@@ -106,11 +106,14 @@ function HomeContent({
   const recent = genderMatches
     .filter((match) => match.status === 'completed')
     .sort((a, b) => b.tipoff.localeCompare(a.tipoff))
-  const standingsByCompetition = standingsByCompetitionForGender(data, gender)
+  const standingsByCompetition = poolStandingsByCompetitionForGender(data, gender)
   const standingsEntry = competitionId
     ? standingsByCompetition.find((entry) => entry.competition.id === competitionId)
     : standingsByCompetition.find((entry) => entry.completed > 0) ?? standingsByCompetition[0]
-  const standings = standingsEntry?.rows ?? []
+  const standingsPool = ownTeam
+    ? standingsEntry?.pools.find((pool) => pool.rows.some((row) => row.teamId === ownTeam.id))
+    : undefined
+  const standings = standingsPool?.rows ?? []
   const topScorers = data.players
     .filter((player) => data.teamById.get(player.teamId)?.gender === gender)
     .map((player) => {

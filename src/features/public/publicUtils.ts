@@ -72,14 +72,36 @@ export interface CompetitionStandings {
   completed: number
 }
 
+/** Pull the pool label out of a tournament round such as "Section A · Pool B". */
+export function poolLabelOf(match: Match): string | null {
+  const round = match.round ?? ''
+  const section = round.match(/Section\s+[A-Z]/i)?.[0]
+  const pool = round.match(/Pool\s+[A-Z]/i)?.[0]
+  if (section && pool) return `${section} · ${pool}`
+  return pool ?? null
+}
+
+export interface PoolStandings {
+  label: string | null
+  rows: StandingRow[]
+  completed: number
+}
+
+export interface CompetitionPoolStandings {
+  competition: Competition
+  pools: PoolStandings[]
+  completed: number
+}
+
 /**
- * Standings are per competition. EMBA Finals and USSA, for example, are
- * different tournaments and must never be combined into one table.
+ * Pool tables for tournaments that run in sections and pools (USSA), keeping
+ * matches from different pools out of the same table. Competitions without
+ * pool fixtures return a single unnamed table.
  */
-export function standingsByCompetitionForGender(
+export function poolStandingsByCompetitionForGender(
   data: PublicData,
   gender: TeamGender,
-): CompetitionStandings[] {
+): CompetitionPoolStandings[] {
   const matchesByCompetition = new Map<string, Match[]>()
   for (const match of allMatchesForGender(data, gender)) {
     matchesByCompetition.set(match.competitionId, [
@@ -92,14 +114,64 @@ export function standingsByCompetitionForGender(
     .filter((competition) => matchesByCompetition.has(competition.id))
     .map((competition) => {
       const matches = matchesByCompetition.get(competition.id) ?? []
+      const grouped = new Map<string | null, Match[]>()
+      for (const match of matches) {
+        const label = poolLabelOf(match)
+        grouped.set(label, [...(grouped.get(label) ?? []), match])
+      }
+      // Once a competition has pool fixtures, keep knockout/placement games out
+      // of the tables; only pool results decide pool positions.
+      if ([...grouped.keys()].some((label) => label !== null)) grouped.delete(null)
+      const pools = [...grouped.entries()]
+        .map(([label, poolMatches]) => ({
+          label,
+          rows: buildStandingsForMatches(data, poolMatches).filter(
+            (row) => !isPlaceholderTeam(row.teamId),
+          ),
+          completed: poolMatches.filter((match) => match.status === 'completed').length,
+        }))
+        .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''))
       return {
         competition,
-        rows: buildStandingsForMatches(data, matches).filter(
-          (row) => !isPlaceholderTeam(row.teamId),
-        ),
+        pools,
         completed: matches.filter((match) => match.status === 'completed').length,
       }
     })
+}
+
+/**
+ * Standings are per competition. EMBA Finals and USSA, for example, are
+ * different tournaments and must never be combined into one table.
+ */
+export function standingsByCompetitionForGender(
+  data: PublicData,
+  gender: TeamGender,
+): CompetitionStandings[] {
+  return poolStandingsByCompetitionForGender(data, gender).map((entry) => {
+    const rows = entry.pools.length > 1
+      ? [...entry.pools.flatMap((pool) => pool.rows)].sort(
+          (a, b) => b.wins - a.wins || b.diff - a.diff,
+        )
+      : (entry.pools[0]?.rows ?? [])
+    return { competition: entry.competition, rows, completed: entry.completed }
+  })
+}
+
+/** The rows of the pool that contains a team, for team-page summaries. */
+export function poolRowsForTeam(
+  data: PublicData,
+  gender: TeamGender,
+  teamId: string,
+  competitionId?: string,
+): { competition: Competition; label: string | null; rows: StandingRow[] } | null {
+  for (const entry of poolStandingsByCompetitionForGender(data, gender)) {
+    if (competitionId && entry.competition.id !== competitionId) continue
+    const pool = entry.pools.find((candidate) =>
+      candidate.rows.some((row) => row.teamId === teamId),
+    )
+    if (pool) return { competition: entry.competition, label: pool.label, rows: pool.rows }
+  }
+  return null
 }
 
 export function scoreOf(data: PublicData, match: Match) {

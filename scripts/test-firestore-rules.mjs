@@ -104,6 +104,16 @@ const rosterPlayer = (teamId) => ({
   studentNumber: 'private-new',
 })
 
+const teamDoc = (name = 'Opponent Men') => ({
+  name,
+  shortName: 'OPP',
+  gender: 'men',
+  primaryColor: '#123456',
+  managerId: '',
+  coachIds: [],
+  publicVisible: true,
+})
+
 const competitionDoc = () => ({
   name: 'Rules test competition',
   shortName: 'Rules test',
@@ -394,6 +404,7 @@ try {
     'Manager cannot record an opponent player event',
   )
   await expectDenied(deleteDoc(doc(firestore, 'players/player-women')), 'Manager cannot delete other-team player')
+  await expectDenied(setDoc(doc(firestore, 'teams/manager-opponent'), teamDoc()), 'Manager cannot create an opponent team')
   await expectDenied(setDoc(doc(firestore, 'competitions/manager-test'), competitionDoc()), 'Manager cannot create competitions')
   await expectAllowed(
     setDoc(doc(firestore, 'matchSnapshots/snapshot-men'), {
@@ -554,6 +565,15 @@ try {
 
   await signOut(auth)
   await signInWithEmailAndPassword(auth, accounts.admin.email, 'Local-rule-test-123!')
+  await expectAllowed(
+    setDoc(doc(firestore, 'teams/ussa-opponent'), teamDoc()),
+    'Admin creates an opponent team',
+  )
+  await expectAllowed(
+    updateDoc(doc(firestore, 'teams/ussa-opponent'), { shortName: 'OPP2' }),
+    'Admin updates an opponent team',
+  )
+  await expectAllowed(deleteDoc(doc(firestore, 'teams/ussa-opponent')), 'Admin deletes an opponent team')
   await expectDenied(
     updateDoc(doc(firestore, 'media/published'), { title: 'Admin write' }),
     'Media publishing remains disabled for administrators',
@@ -604,9 +624,9 @@ try {
     setDoc(doc(firestore, 'players/admin-opponent-added'), rosterPlayer('opponent')),
     'Admin cannot add an opponent player',
   )
-  await expectDenied(
-    setDoc(doc(firestore, 'teams/opponent'), { name: 'Opponent University' }),
-    'Admin cannot manage opponent teams',
+  await expectAllowed(
+    setDoc(doc(firestore, 'teams/opponent'), teamDoc('Opponent University')),
+    'Admin manages opponent teams',
   )
 
   console.log('Firestore rules checks passed.')

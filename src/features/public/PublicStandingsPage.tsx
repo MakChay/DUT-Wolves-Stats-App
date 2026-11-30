@@ -12,25 +12,126 @@ import {
 } from '@/features/public/PublicCompetitionFilter'
 import {
   genderLabel,
-  standingsByCompetitionForGender,
-  type CompetitionStandings,
+  poolStandingsByCompetitionForGender,
+  type CompetitionPoolStandings,
+  type PoolStandings,
 } from '@/features/public/publicUtils'
 import type { PublicData } from '@/features/public/usePublicData'
 import type { TeamGender } from '@/types/domain'
 import { signed } from '@/utils/format'
 import { cn } from '@/utils/cn'
 
+function PoolTable({
+  pool,
+  rows,
+  data,
+  gender,
+}: {
+  pool: PoolStandings
+  rows: PoolStandings['rows']
+  data: PublicData
+  gender: TeamGender
+}) {
+  const dutTeamId = gender === 'men' ? 'team-men' : 'team-women'
+
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={Trophy}
+        title="No teams in this table"
+        description="The table appears once fixtures have been published for this pool."
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      {pool.label ? (
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-ink">{pool.label}</h3>
+          <span className="text-[11px] uppercase tracking-wider text-ink-faint">
+            {pool.completed} {pool.completed === 1 ? 'result' : 'results'}
+          </span>
+        </div>
+      ) : null}
+      <TableWrap>
+        <Table>
+          <THead>
+            <tr>
+              <TH className="w-12 text-center">Pos</TH>
+              <TH>Team</TH>
+              <TH className="text-center">P</TH>
+              <TH className="text-center">W</TH>
+              <TH className="text-center">L</TH>
+              <TH className="text-center">PF</TH>
+              <TH className="text-center">PA</TH>
+              <TH className="text-center">Diff</TH>
+              <TH className="text-center">Streak</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {rows.map((row, index) => {
+              const team = data.teamById.get(row.teamId)
+              const isDut = row.teamId === dutTeamId
+              return (
+                <TR key={row.teamId} className={isDut ? 'bg-accent/[0.06]' : undefined}>
+                  <TD className="stat-num text-center">
+                    <span
+                      className={cn(
+                        'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs',
+                        index === 0
+                          ? 'bg-accent/15 font-bold text-accent'
+                          : 'text-ink-muted',
+                      )}
+                    >
+                      {index + 1}
+                    </span>
+                  </TD>
+                  <TD>
+                    <span className={cn('font-medium', isDut ? 'text-ink' : '')}>
+                      {team?.name ?? row.teamId}
+                    </span>
+                  </TD>
+                  <TD className="stat-num text-center">{row.played}</TD>
+                  <TD className="stat-num text-center text-ink">{row.wins}</TD>
+                  <TD className="stat-num text-center">{row.losses}</TD>
+                  <TD className="stat-num text-center">{row.pointsFor}</TD>
+                  <TD className="stat-num text-center">{row.pointsAgainst}</TD>
+                  <TD
+                    className={cn(
+                      'stat-num text-center',
+                      row.diff > 0
+                        ? 'text-success'
+                        : row.diff < 0
+                          ? 'text-danger'
+                          : 'text-ink-muted',
+                    )}
+                  >
+                    {signed(row.diff)}
+                  </TD>
+                  <TD className="text-center text-[11px]">{row.streak}</TD>
+                </TR>
+              )
+            })}
+          </TBody>
+        </Table>
+      </TableWrap>
+    </div>
+  )
+}
+
 function CompetitionTable({
   entry,
   data,
   gender,
 }: {
-  entry: CompetitionStandings
+  entry: CompetitionPoolStandings
   data: PublicData
   gender: TeamGender
 }) {
-  const { competition, rows, completed } = entry
-  const dutTeamId = gender === 'men' ? 'team-men' : 'team-women'
+  const { competition, pools, completed } = entry
+  const hasPoolLabels = pools.some((pool) => pool.label)
+  const allRows = pools.flatMap((pool) => pool.rows)
 
   return (
     <div className="space-y-3">
@@ -49,7 +150,7 @@ function CompetitionTable({
         </Badge>
       </div>
 
-      {rows.length === 0 ? (
+      {allRows.length === 0 ? (
         <EmptyState
           icon={Trophy}
           title="No teams in this table"
@@ -57,74 +158,23 @@ function CompetitionTable({
         />
       ) : (
         <>
-          <TableWrap>
-            <Table>
-              <THead>
-                <tr>
-                  <TH className="w-12 text-center">Pos</TH>
-                  <TH>Team</TH>
-                  <TH className="text-center">P</TH>
-                  <TH className="text-center">W</TH>
-                  <TH className="text-center">L</TH>
-                  <TH className="text-center">PF</TH>
-                  <TH className="text-center">PA</TH>
-                  <TH className="text-center">Diff</TH>
-                  <TH className="text-center">Streak</TH>
-                </tr>
-              </THead>
-              <TBody>
-                {rows.map((row, index) => {
-                  const team = data.teamById.get(row.teamId)
-                  const isDut = row.teamId === dutTeamId
-                  return (
-                    <TR key={row.teamId} className={isDut ? 'bg-accent/[0.06]' : undefined}>
-                      <TD className="stat-num text-center">
-                        <span
-                          className={cn(
-                            'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs',
-                            index === 0
-                              ? 'bg-accent/15 font-bold text-accent'
-                              : 'text-ink-muted',
-                          )}
-                        >
-                          {index + 1}
-                        </span>
-                      </TD>
-                      <TD>
-                        <span className={cn('font-medium', isDut ? 'text-ink' : '')}>
-                          {team?.name ?? row.teamId}
-                        </span>
-                      </TD>
-                      <TD className="stat-num text-center">{row.played}</TD>
-                      <TD className="stat-num text-center text-ink">{row.wins}</TD>
-                      <TD className="stat-num text-center">{row.losses}</TD>
-                      <TD className="stat-num text-center">{row.pointsFor}</TD>
-                      <TD className="stat-num text-center">{row.pointsAgainst}</TD>
-                      <TD
-                        className={cn(
-                          'stat-num text-center',
-                          row.diff > 0
-                            ? 'text-success'
-                            : row.diff < 0
-                              ? 'text-danger'
-                              : 'text-ink-muted',
-                        )}
-                      >
-                        {signed(row.diff)}
-                      </TD>
-                      <TD className="text-center text-[11px]">{row.streak}</TD>
-                    </TR>
-                  )
-                })}
-              </TBody>
-            </Table>
-          </TableWrap>
+          <div className={cn('grid gap-5', hasPoolLabels && pools.length > 1 ? 'lg:grid-cols-2' : '')}>
+            {pools.map((pool, index) => (
+              <PoolTable
+                key={pool.label ?? `table-${index}`}
+                pool={pool}
+                rows={pool.rows}
+                data={data}
+                gender={gender}
+              />
+            ))}
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              ['Matches played', rows.reduce((total, row) => total + row.played, 0)],
-              ['Top points scored', Math.max(...rows.map((row) => row.pointsFor))],
-              ['Best differential', Math.max(...rows.map((row) => row.diff))],
+              ['Matches played', allRows.reduce((total, row) => total + row.played, 0) / 2],
+              ['Top points scored', Math.max(...allRows.map((row) => row.pointsFor))],
+              ['Best differential', Math.max(...allRows.map((row) => row.diff))],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-card border border-line bg-surface px-4 py-3">
                 <p className="stat-num text-xl text-ink">{Math.round(Number(value))}</p>
@@ -134,8 +184,9 @@ function CompetitionTable({
           </div>
 
           <p className="rounded-card border border-line bg-surface/60 px-4 py-3 text-[11px] leading-relaxed text-ink-faint">
-            Only matches from <span className="font-semibold text-ink-muted">{competition.name}</span>{' '}
-            are included. DUT Wolves results come from match events; final scores for other teams are
+            Each pool is ranked on wins, then head-to-head, then points difference. Only matches
+            from <span className="font-semibold text-ink-muted">{competition.name}</span> are
+            included. DUT Wolves results come from match events; final scores for other teams are
             entered by an administrator.
           </p>
         </>
@@ -154,7 +205,7 @@ function StandingsContent({
   setGender: (gender: TeamGender) => void
 }) {
   const { competitions, competitionId, setCompetitionId } = usePublicCompetitionFilter(data, gender)
-  const entries = standingsByCompetitionForGender(data, gender).filter(
+  const entries = poolStandingsByCompetitionForGender(data, gender).filter(
     (entry) => !competitionId || entry.competition.id === competitionId,
   )
   const selected =
@@ -167,7 +218,7 @@ function StandingsContent({
       <PageHeader
         eyebrow="Standings"
         title={`${genderLabel(gender)} standings`}
-        description="Each tournament has its own table. Select a competition to see its standings. DUT Wolves are highlighted."
+        description="Each pool and tournament has its own table. Select a competition to see its standings. DUT Wolves are highlighted."
         actions={
           <>
             <PublicCompetitionFilter

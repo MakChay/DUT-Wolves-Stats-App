@@ -303,12 +303,40 @@ export function buildStandings(
     diff: row.pointsFor - row.pointsAgainst,
   }))
 
-  standings.sort((a, b) => {
-    if (b.wins !== a.wins) return b.wins - a.wins
-    return b.diff - a.diff
-  })
+  // Pool order: wins, then head-to-head, then points difference. Head-to-head
+  // is applied as a mini-table among teams level on wins, so multi-team ties
+  // stay consistent (a simple pairwise comparator can loop).
+  const byWins = new Map<number, typeof standings>()
+  for (const row of standings) {
+    byWins.set(row.wins, [...(byWins.get(row.wins) ?? []), row])
+  }
+  const ordered: typeof standings = []
+  for (const wins of [...byWins.keys()].sort((a, b) => b - a)) {
+    const group = byWins.get(wins) ?? []
+    if (group.length > 1) {
+      const groupIds = new Set(group.map((row) => row.teamId))
+      const headToHeadWins = new Map<string, number>()
+      for (const match of completed) {
+        if (!groupIds.has(match.homeTeamId) || !groupIds.has(match.awayTeamId)) continue
+        const snapshot = snapshotsByMatch?.get(match.id)
+        const score = snapshot
+          ? { home: snapshot.homeScore, away: snapshot.awayScore }
+          : matchScore(events, match)
+        if (score.home === score.away) continue
+        const winner = score.home > score.away ? match.homeTeamId : match.awayTeamId
+        headToHeadWins.set(winner, (headToHeadWins.get(winner) ?? 0) + 1)
+      }
+      group.sort((a, b) => {
+        const headToHead = (headToHeadWins.get(b.teamId) ?? 0) - (headToHeadWins.get(a.teamId) ?? 0)
+        if (headToHead !== 0) return headToHead
+        if (b.diff !== a.diff) return b.diff - a.diff
+        return b.pointsFor - a.pointsFor
+      })
+    }
+    ordered.push(...group)
+  }
 
-  return standings.map((row, index) => {
+  return ordered.map((row, index) => {
     const teamMatches = completed
       .filter((match) => match.homeTeamId === row.teamId || match.awayTeamId === row.teamId)
       .sort((a, b) => a.tipoff.localeCompare(b.tipoff))

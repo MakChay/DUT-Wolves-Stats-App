@@ -302,7 +302,7 @@ service cloud.firestore {
 
     match /teams/{teamId} {
       allow read: if signedIn() || resource.data.publicVisible == true;
-      allow write: if isAdmin() && isDutTeam(teamId);
+      allow write: if isAdmin();
     }
 
     match /players/{playerId} {
