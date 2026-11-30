@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Pencil, ShieldCheck } from 'lucide-react'
+import { Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react'
+import type { Player, PlayerPosition } from '@/types/domain'
 import type { Team } from '@/types/domain'
 import { jerseyLabel } from '@/types/domain'
 import { PageHeader } from '@/components/ui/page-header'
@@ -46,6 +47,19 @@ export function AdminTeamsPage() {
   const [form, setForm] = useState<TeamForm>(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const [playersTeam, setPlayersTeam] = useState<Team | null>(null)
+  const [players, setPlayers] = useState<Player[]>([])
+  const [playersLoading, setPlayersLoading] = useState(false)
+  const [playerEditing, setPlayerEditing] = useState<Player | 'new' | null>(null)
+  const [playerForm, setPlayerForm] = useState({
+    firstName: '',
+    lastName: '',
+    jerseyNumber: '',
+    position: '' as PlayerPosition | '',
+  })
+  const [playerError, setPlayerError] = useState<string | null>(null)
+  const [playerBusy, setPlayerBusy] = useState(false)
 
   if (loading) {
     return (
@@ -169,6 +183,100 @@ export function AdminTeamsPage() {
     }
   }
 
+  const openPlayers = async (team: Team) => {
+    setPlayersTeam(team)
+    setPlayersLoading(true)
+    setPlayerEditing(null)
+    setPlayerError(null)
+    try {
+      const list = await repositories.players.listByTeam(team.id)
+      setPlayers(list.sort((a, b) => (a.jerseyNumber ?? 99) - (b.jerseyNumber ?? 99)))
+    } catch (loadError) {
+      setPlayerError(loadError instanceof Error ? loadError.message : "Could not load players.")
+    } finally {
+      setPlayersLoading(false)
+    }
+  }
+
+  const openNewPlayer = () => {
+    setPlayerEditing("new")
+    setPlayerForm({ firstName: "", lastName: "", jerseyNumber: "", position: "" })
+    setPlayerError(null)
+  }
+
+  const openEditPlayer = (player: Player) => {
+    setPlayerEditing(player)
+    setPlayerForm({
+      firstName: player.firstName,
+      lastName: player.lastName,
+      jerseyNumber: player.jerseyNumber === null ? "" : String(player.jerseyNumber),
+      position: player.position ?? "",
+    })
+    setPlayerError(null)
+  }
+
+  const savePlayer = async () => {
+    if (!playersTeam || !playerEditing) return
+    setPlayerError(null)
+    if (!playerForm.lastName.trim()) {
+      setPlayerError("Enter a last name (or jersey-only label).")
+      return
+    }
+    const jersey = playerForm.jerseyNumber.trim() === "" ? null : Number(playerForm.jerseyNumber)
+    if (jersey !== null && (!Number.isInteger(jersey) || jersey < 0)) {
+      setPlayerError("Jersey number must be a whole number of 0 or more.")
+      return
+    }
+    setPlayerBusy(true)
+    try {
+      if (playerEditing === "new") {
+        const created: Player = {
+          id: playersTeam.id + "-p" + (jersey ?? players.length + 1),
+          teamId: playersTeam.id,
+          firstName: playerForm.firstName.trim(),
+          lastName: playerForm.lastName.trim(),
+          jerseyNumber: jersey,
+          position: (playerForm.position || null) as PlayerPosition | null,
+          availability: "active",
+          isActive: true,
+          publicVisible: false,
+          archivedAt: null,
+        }
+        await repositories.players.create(created)
+        toast({ title: "Player added", description: (created.firstName + " " + created.lastName).trim() || ("#" + jersey), tone: "success" })
+      } else {
+        await repositories.players.update(playerEditing.id, {
+          firstName: playerForm.firstName.trim(),
+          lastName: playerForm.lastName.trim(),
+          jerseyNumber: jersey,
+          position: (playerForm.position || null) as PlayerPosition | null,
+        })
+        toast({ title: "Player updated", tone: "success" })
+      }
+      setPlayerEditing(null)
+      await openPlayers(playersTeam)
+    } catch (saveError) {
+      setPlayerError(saveError instanceof Error ? saveError.message : "Could not save the player.")
+    } finally {
+      setPlayerBusy(false)
+    }
+  }
+
+  const removePlayer = async (player: Player) => {
+    if (!playersTeam) return
+    if (!window.confirm(("Remove " + (player.firstName + " " + player.lastName).trim()) || ("#" + player.jerseyNumber))) return
+    setPlayerBusy(true)
+    try {
+      await repositories.players.remove(player.id)
+      toast({ title: "Player removed", tone: "success" })
+      await openPlayers(playersTeam)
+    } catch (removeError) {
+      setPlayerError(removeError instanceof Error ? removeError.message : "Could not remove the player.")
+    } finally {
+      setPlayerBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -199,6 +307,10 @@ export function AdminTeamsPage() {
                   <Badge tone={team.publicVisible ? 'success' : 'neutral'}>
                     {team.publicVisible ? 'Public' : 'Hidden'}
                   </Badge>
+                  <Button variant="ghost" size="sm" onClick={() => openPlayers(team)}>
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    Players
+                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => openEdit(team)}>
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
@@ -366,6 +478,123 @@ export function AdminTeamsPage() {
           </DialogContent>
         ) : null}
       </Dialog>
+
+      <Dialog open={playersTeam !== null} onOpenChange={(open) => (!open ? setPlayersTeam(null) : undefined)}>
+        {playersTeam ? (
+          <DialogContent
+            title={playersTeam.name + ' roster'}
+            description="Add or edit players for this team. They become available for live statistics when the match uses both-teams mode."
+            className="max-w-2xl"
+            footer={
+              <Button variant="ghost" onClick={() => setPlayersTeam(null)}>Close</Button>
+            }
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-ink-muted">{players.length} players</p>
+                <Button size="sm" onClick={openNewPlayer} disabled={playerBusy}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add player
+                </Button>
+              </div>
+
+              {playersLoading ? (
+                <p className="text-xs text-ink-faint">Loading…</p>
+              ) : players.length === 0 ? (
+                <p className="rounded-control border border-dashed border-line px-3 py-6 text-center text-xs text-ink-faint">
+                  No players yet. Add the squad to record statistics for them.
+                </p>
+              ) : (
+                <div className="max-h-[40vh] space-y-1.5 overflow-y-auto pr-1">
+                  {players.map((player) => (
+                    <div
+                      key={player.id}
+                      className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink">
+                          #{player.jerseyNumber ?? '—'} {player.firstName} {player.lastName}
+                        </p>
+                        <p className="text-[11px] text-ink-faint">
+                          {player.position ?? 'No position'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => openEditPlayer(player)} disabled={playerBusy}>
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => removePlayer(player)} disabled={playerBusy}>
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {playerEditing ? (
+                <div className="space-y-2 rounded-control border border-line bg-canvas/40 p-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Field label="First name" htmlFor="player-first">
+                      <Input
+                        id="player-first"
+                        value={playerForm.firstName}
+                        onChange={(e) => setPlayerForm({ ...playerForm, firstName: e.target.value })}
+                        placeholder="Initial or first name"
+                      />
+                    </Field>
+                    <Field label="Last name" htmlFor="player-last">
+                      <Input
+                        id="player-last"
+                        value={playerForm.lastName}
+                        onChange={(e) => setPlayerForm({ ...playerForm, lastName: e.target.value })}
+                        placeholder="Surname (or jersey label)"
+                      />
+                    </Field>
+                    <Field label="Jersey number" htmlFor="player-jersey">
+                      <Input
+                        id="player-jersey"
+                        type="number"
+                        min={0}
+                        value={playerForm.jerseyNumber}
+                        onChange={(e) => setPlayerForm({ ...playerForm, jerseyNumber: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Position" htmlFor="player-position">
+                      <Select
+                        label="Position"
+                        value={playerForm.position}
+                        onValueChange={(v) => setPlayerForm({ ...playerForm, position: v as PlayerPosition | '' })}
+                        options={[
+                          { value: '', label: 'Unassigned' },
+                          { value: 'PG', label: 'PG' },
+                          { value: 'SG', label: 'SG' },
+                          { value: 'SF', label: 'SF' },
+                          { value: 'PF', label: 'PF' },
+                          { value: 'C', label: 'C' },
+                        ]}
+                        className="w-full"
+                      />
+                    </Field>
+                  </div>
+                  {playerError ? (
+                    <p className="text-xs text-danger" role="alert">{playerError}</p>
+                  ) : null}
+                  <div className="flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setPlayerEditing(null)} disabled={playerBusy}>
+                      Cancel
+                    </Button>
+                    <Button size="sm" onClick={() => void savePlayer()} disabled={playerBusy}>
+                      {playerBusy ? 'Saving…' : playerEditing === 'new' ? 'Add player' : 'Save'}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
     </div>
   )
 }
