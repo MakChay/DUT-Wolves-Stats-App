@@ -20,7 +20,7 @@ export function ManagerLiveRedirectPage() {
     const live = matches.find((match) => match.status === 'live' || match.status === 'paused')
     if (live) return live
     const scheduled = matches
-      .filter((match) => match.status === 'scheduled')
+      .filter((match) => match.status === 'scheduled' && match.tipoff >= new Date().toISOString())
       .sort((a, b) => a.tipoff.localeCompare(b.tipoff))
     return scheduled[0] ?? matches[matches.length - 1] ?? null
   }, [teamId])

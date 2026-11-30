@@ -63,7 +63,7 @@ function TeamDetailContent({ data, team }: { data: PublicData; team: Team }) {
     data.matches.filter((match) => match.homeTeamId === team.id || match.awayTeamId === team.id),
     competitionId,
   ).sort((a, b) => a.tipoff.localeCompare(b.tipoff))
-  const upcoming = matches.filter((match) => match.status === 'scheduled' || match.status === 'live')
+  const upcoming = matches.filter((match) => (match.status === 'scheduled' && match.tipoff >= new Date().toISOString()) || match.status === 'live' || match.status === 'paused')
   const results = matches
     .filter((match) => match.status === 'completed')
     .sort((a, b) => b.tipoff.localeCompare(a.tipoff))

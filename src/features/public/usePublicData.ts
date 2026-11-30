@@ -88,7 +88,7 @@ function derivePublicData(
     matches: publicMatches,
     liveMatches: publicMatches.filter((match) => match.status === 'live' || match.status === 'paused'),
     upcoming: publicMatches
-      .filter((match) => match.status === 'scheduled')
+      .filter((match) => match.status === 'scheduled' && match.tipoff >= new Date().toISOString())
       .sort((a, b) => a.tipoff.localeCompare(b.tipoff)),
     recent: completed.sort((a, b) => b.tipoff.localeCompare(a.tipoff)),
     eventsByMatch,

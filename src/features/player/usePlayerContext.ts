@@ -68,7 +68,7 @@ async function loadPlayerContext(playerId: string): Promise<PlayerContext | null
   const opponentById = new Map(allTeams.map((entry) => [entry.id, entry]))
   const completed = matches.filter((match) => match.status === 'completed')
   const upcoming = matches
-    .filter((match) => match.status === 'scheduled')
+    .filter((match) => match.status === 'scheduled' && match.tipoff >= new Date().toISOString())
     .sort((a, b) => a.tipoff.localeCompare(b.tipoff))
   const liveMatch = matches.find((match) => match.status === 'live' || match.status === 'paused') ?? null
 

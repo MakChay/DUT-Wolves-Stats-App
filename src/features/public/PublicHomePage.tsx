@@ -101,7 +101,7 @@ function HomeContent({
 
   const liveMatch = genderMatches.find((match) => match.status === 'live' || match.status === 'paused')
   const upcoming = genderMatches
-    .filter((match) => match.status === 'scheduled')
+    .filter((match) => match.status === 'scheduled' && match.tipoff >= new Date().toISOString())
     .sort((a, b) => a.tipoff.localeCompare(b.tipoff))
   const recent = genderMatches
     .filter((match) => match.status === 'completed')

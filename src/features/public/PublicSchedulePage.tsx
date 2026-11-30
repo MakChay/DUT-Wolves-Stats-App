@@ -315,7 +315,7 @@ function ScheduleContent({ data }: { data: PublicData }) {
             (match) => match.status === 'live' || match.status === 'paused',
           )
           const nextMatch =
-            liveMatch ?? matches.find((match) => match.status === 'scheduled')
+            liveMatch ?? matches.find((match) => match.status === 'scheduled' && match.tipoff >= new Date().toISOString())
           const days = groupSchedule(matches)
 
           return (

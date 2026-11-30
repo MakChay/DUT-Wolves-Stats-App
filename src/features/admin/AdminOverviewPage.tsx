@@ -62,7 +62,7 @@ export function AdminOverviewPage() {
     (match) => match.status === 'live' || match.status === 'paused',
   )
   const upcoming = dutMatches
-    .filter((match) => match.status === 'scheduled')
+    .filter((match) => match.status === 'scheduled' && match.tipoff >= new Date().toISOString())
     .sort((a, b) => a.tipoff.localeCompare(b.tipoff))
   const recent = dutMatches
     .filter((match) => match.status === 'completed')
