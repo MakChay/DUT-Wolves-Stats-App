@@ -384,13 +384,17 @@ export function AdminMatchesPage() {
     setBusy(true)
     setScoreError(null)
     try {
-      const updated = await repositories.matches.update(scoreTarget.id, {
+      const target = scoreTarget
+      const isDut = isDutTeamId(target.homeTeamId) || isDutTeamId(target.awayTeamId)
+      const updated = await repositories.matches.update(target.id, {
         homeScore: home,
         awayScore: away,
         status: 'completed',
         period: 4,
         clockSeconds: 0,
-        adminComplete: true,
+        // DUT administrative completeness follows post-match reports; do not
+        // force it when only entering the final score.
+        ...(isDut ? {} : { adminComplete: true }),
         publicVisible: true,
         isDraft: false,
         scoreEnteredByUserId: user.id,
@@ -398,12 +402,17 @@ export function AdminMatchesPage() {
       })
       if (!updated) throw new Error('The fixture could not be found.')
       try {
+        // Rebuild the snapshot from real match events; never wipe detailed
+        // stats recorded in the Live Match Centre. A read failure skips the
+        // rewrite rather than overwriting an existing snapshot.
+        const events = await repositories.events.listByMatch(target.id)
+        const players = await repositories.players.list().catch(() => [])
         await captureMatchSnapshot({
           match: updated,
-          events: [],
-          players: [],
+          events,
+          players,
           userId: user.id,
-          source: 'manual',
+          source: events.length > 0 ? 'events' : 'manual',
         })
       } catch (snapshotError) {
         console.warn('Could not store the final score snapshot.', snapshotError)
@@ -411,13 +420,13 @@ export function AdminMatchesPage() {
       await recordAudit({
         user,
         entityType: 'match',
-        entityId: scoreTarget.id,
+        entityId: target.id,
         action: 'update',
-        summary: `Entered final score ${home}–${away} for ${scoreTarget.homeTeamId} vs ${scoreTarget.awayTeamId}.`,
+        summary: `Entered final score ${home}–${away} for ${target.homeTeamId} vs ${target.awayTeamId}.`,
         before: {
-          homeScore: scoreTarget.homeScore ?? null,
-          awayScore: scoreTarget.awayScore ?? null,
-          status: scoreTarget.status,
+          homeScore: target.homeScore ?? null,
+          awayScore: target.awayScore ?? null,
+          status: target.status,
         },
         after: { homeScore: home, awayScore: away, status: 'completed' },
       })
@@ -546,7 +555,6 @@ export function AdminMatchesPage() {
                 const home = data.teams.find((team) => team.id === match.homeTeamId)
                 const away = data.teams.find((team) => team.id === match.awayTeamId)
                 const competition = data.competitions.find((entry) => entry.id === match.competitionId)
-                const isDut = isDutTeamId(match.homeTeamId) || isDutTeamId(match.awayTeamId)
                 const hasScore =
                   match.status !== 'scheduled' ||
                   (typeof match.homeScore === 'number' && typeof match.awayScore === 'number')
@@ -602,11 +610,9 @@ export function AdminMatchesPage() {
                             <Link to={`/admin/match/${match.id}`}>Record stats</Link>
                           </Button>
                         ) : null}
-                        {!isDut ? (
-                          <Button variant="secondary" size="sm" onClick={() => openScore(match)}>
-                            {typeof match.homeScore === 'number' ? 'Edit score' : 'Enter score'}
-                          </Button>
-                        ) : null}
+                        <Button variant="secondary" size="sm" onClick={() => openScore(match)}>
+                          {typeof match.homeScore === 'number' ? 'Edit score' : 'Enter score'}
+                        </Button>
                         {match.status === 'completed' ? (
                           <Button
                             variant="ghost"
@@ -928,8 +934,9 @@ export function AdminMatchesPage() {
               </Field>
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
-              {formatDate(scoreTarget.tipoff)} · {scoreTarget.venue}. Scores for DUT matches are recorded in the
-              Live Match Centre and cannot be typed here.
+              {formatDate(scoreTarget.tipoff)} · {scoreTarget.venue}. Use this to set or correct the
+              final score for any match, DUT or opponent. Entering a score marks it completed and
+              updates standings. Detailed stats recorded in the Live Match Centre are kept.
             </p>
             {scoreError ? (
               <p className="mt-3 text-xs text-danger" role="alert">{scoreError}</p>
