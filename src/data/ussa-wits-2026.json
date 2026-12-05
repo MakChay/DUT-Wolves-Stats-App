@@ -96,7 +96,7 @@
     },
     "men": {
       "A-A": ["WITS", "TUT", "UJ", "VUT"],
-      "A-B": ["SU", "UP", "NWU Potch", "UCT"],
+      "A-B": ["SU", "UP", "NWU Vaal", "UCT"],
       "B-A": ["EMERIS", "UFS", "CUT", "DUT"],
       "B-B": ["UWC", "RU", "CPUT", "UZ"]
     }
@@ -106,7 +106,7 @@
       "date": "2026-12-01",
       "slots": [
         { "time": "08:00", "gender": "women", "courtA": ["TUT", "UP"], "courtB": ["CUT", "CPUT"] },
-        { "time": "09:35", "gender": "men", "courtA": ["UP", "NWU Potch"], "courtB": ["UFS", "CUT"] },
+        { "time": "09:35", "gender": "men", "courtA": ["UP", "NWU Vaal"], "courtB": ["UFS", "CUT"] },
         { "time": "11:15", "gender": "women", "courtA": ["WITS", "DUT"], "courtB": ["UWC", "NWU Potch"] },
         { "time": "12:50", "gender": "men", "courtA": ["SU", "UCT"], "courtB": ["DUT", "EMERIS"] },
         { "time": "14:25", "gender": "women", "courtA": ["SU", "UKZN"], "courtB": ["UFS", "RU"] },
@@ -123,7 +123,7 @@
         { "time": "11:15", "gender": "women", "courtA": ["UKZN", "VUT"], "courtB": ["RU", "NWU Vaal"] },
         { "time": "12:50", "gender": "men", "courtA": ["TUT", "WITS"], "courtB": ["RU", "UWC"] },
         { "time": "14:25", "gender": "women", "courtA": ["WITS", "TUT"], "courtB": ["UWC", "CUT"] },
-        { "time": "16:00", "gender": "men", "courtA": ["NWU Potch", "UCT"], "courtB": ["CUT", "DUT"] },
+        { "time": "16:00", "gender": "men", "courtA": ["NWU Vaal", "UCT"], "courtB": ["CUT", "DUT"] },
         { "time": "17:35", "gender": "women", "courtA": ["UP", "DUT"], "courtB": ["CPUT", "NWU Potch"] },
         { "time": "19:10", "gender": "men", "courtA": ["UP", "SU"], "courtB": ["EMERIS", "UFS"] }
       ]
@@ -132,7 +132,7 @@
       "date": "2026-12-03",
       "slots": [
         { "time": "08:00", "gender": "women", "courtA": ["DUT", "TUT"], "courtB": ["NWU Potch", "CUT"] },
-        { "time": "09:35", "gender": "men", "courtA": ["SU", "NWU Potch"], "courtB": ["UFS", "DUT"] },
+        { "time": "09:35", "gender": "men", "courtA": ["SU", "NWU Vaal"], "courtB": ["UFS", "DUT"] },
         { "time": "11:15", "gender": "women", "courtA": ["UP", "WITS"], "courtB": ["CPUT", "UWC"] },
         { "time": "12:50", "gender": "men", "courtA": ["UCT", "UP"], "courtB": ["EMERIS", "CUT"] },
         { "time": "14:25", "gender": "women", "courtA": ["UJ", "UKZN"], "courtB": ["UCT", "RU"] },
